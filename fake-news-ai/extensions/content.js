@@ -1,0 +1,1 @@
+console.log("Misinformation detector extension loaded")
