@@ -1,46 +1,41 @@
 async function callBackend(text) {
+    const resultEl = document.getElementById("result")
+    const btn = document.getElementById("checkBtn")
 
     try {
+        if (btn) {
+            btn.classList.add("loading")
+            btn.disabled = true
+        }
 
         const response = await fetch("http://127.0.0.1:8000/verify", {
             method: "POST",
-            headers: {
-                "Content-Type": "application/json"
-            },
+            headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ text: text })
         })
 
         if (!response.ok) {
-
             const errorText = await response.text()
-
-            document.getElementById("result").innerHTML =
-                "<b>Backend error:</b><br>Status " + response.status + "<br>" + errorText
-
+            resultEl.innerHTML = '<div class="result-error">Backend error: Status ' + response.status + "</div>"
             return
         }
 
         const data = await response.json()
-
         const analysisText = (data.analysis || "No explanation available.").toString()
 
-        const parts = analysisText.split(/(?<=[.!?])\s+(?=[A-Z])/)
-        let html = "<b>Analysis:</b><br>"
-        for (const p of parts) {
-            const trimmed = p.trim()
-            if (trimmed) {
-                html += "• " + trimmed + "<br>"
-            }
+        if (typeof window.renderResult === "function") {
+            window.renderResult(analysisText)
+        } else {
+            resultEl.innerHTML = "<b>Analysis:</b><br>" + analysisText.replace(/\n/g, "<br>")
         }
-
-        document.getElementById("result").innerHTML = html
-
     } catch (error) {
-
-        document.getElementById("result").innerHTML =
-            "Error connecting to backend."
-
+        resultEl.innerHTML = '<div class="result-error">Error connecting to backend.</div>'
         console.error(error)
+    } finally {
+        if (btn) {
+            btn.classList.remove("loading")
+            btn.disabled = false
+        }
     }
 }
 

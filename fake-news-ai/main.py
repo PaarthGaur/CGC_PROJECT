@@ -6,6 +6,7 @@ from models.fake_news_model import predict_fake_news
 from models.fact_check_model import verify_claim
 from models.ner_model import extract_entities
 from models.evidence_model import search_evidence
+from models.glm_explainer import generate_glm_explanation, GLMExplainerError
 
 try:
     import numpy as _np  # type: ignore
@@ -165,19 +166,36 @@ def verify(post: Post):
         evidence = ""
         debug_errors["evidence_error"] = str(e)
 
+    glm_analysis = None
+    try:
+        glm_analysis = generate_glm_explanation(
+            post.text,
+            fake_result,
+            fact_result,
+            entities,
+            evidence,
+        )
+    except GLMExplainerError as e:
+        debug_errors["glm_explainer_error"] = str(e)
+    except Exception as e:  # pragma: no cover
+        debug_errors["glm_explainer_error"] = f"Unexpected GLM error: {e}"
+
     safe_fake = _to_jsonable(fake_result)
     safe_fact = _to_jsonable(fact_result)
     safe_entities = _to_jsonable(entities)
     safe_evidence = _to_jsonable(evidence)
     safe_debug = _to_jsonable(debug_errors)
 
-    analysis = build_simple_explanation(
-        post.text,
-        safe_fake,
-        safe_fact,
-        safe_entities,
-        safe_evidence,
-    )
+    if glm_analysis is not None:
+        analysis = glm_analysis
+    else:
+        analysis = build_simple_explanation(
+            post.text,
+            safe_fake,
+            safe_fact,
+            safe_entities,
+            safe_evidence,
+        )
 
     return {
         "claim": post.text,

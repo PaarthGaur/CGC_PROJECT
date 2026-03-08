@@ -1,45 +1,566 @@
 <!DOCTYPE html>
 <html>
 <head>
-<title>Misinformation Detector</title>
-
+<title>AI Misinformation Detector</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <style>
+  :root {
+    --neon-cyan: #00f5ff;
+    --neon-pink: #ff006e;
+    --neon-purple: #9d00ff;
+    --neon-green: #00ff88;
+    --bg-dark: #050a14;
+    --bg-panel: #0a1628;
+    --bg-card: #0d1f3c;
+    --text-main: #c8e8ff;
+    --text-dim: #4a7fa5;
+    --border-glow: rgba(0, 245, 255, 0.3);
+  }
 
-body{
-    font-family: Arial;
-    width:300px;
-    padding:10px;
-}
+  * { margin: 0; padding: 0; box-sizing: border-box; }
 
-textarea{
-    width:100%;
-    height:80px;
-}
+  body {
+    font-family: 'Share Tech Mono', monospace;
+    width: 300px;
+    min-height: 400px;
+    background: var(--bg-dark);
+    color: var(--text-main);
+    overflow-x: hidden;
+    position: relative;
+  }
 
-button{
-    margin-top:10px;
-    width:100%;
-}
+  /* Animated grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background-image:
+      linear-gradient(rgba(0,245,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,245,255,0.03) 1px, transparent 1px);
+    background-size: 20px 20px;
+    pointer-events: none;
+    z-index: 0;
+    animation: gridPulse 4s ease-in-out infinite;
+  }
 
-#result{
-    margin-top:10px;
-}
+  @keyframes gridPulse {
+    0%, 100% { opacity: 0.5; }
+    50% { opacity: 1; }
+  }
 
+  /* Scanline overlay */
+  body::after {
+    content: '';
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.08) 2px,
+      rgba(0,0,0,0.08) 4px
+    );
+    pointer-events: none;
+    z-index: 999;
+  }
+
+  .container {
+    position: relative;
+    z-index: 1;
+    padding: 0;
+  }
+
+  /* Header */
+  .header {
+    background: linear-gradient(135deg, #060e1e, #0a1628);
+    border-bottom: 1px solid var(--neon-cyan);
+    padding: 12px 14px 10px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .header::before {
+    content: '';
+    position: absolute;
+    top: 0; left: -100%;
+    width: 60%;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(0,245,255,0.07), transparent);
+    animation: headerSweep 3s ease-in-out infinite;
+  }
+
+  @keyframes headerSweep {
+    0% { left: -60%; }
+    100% { left: 120%; }
+  }
+
+  .header-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .title-block {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .title-label {
+    font-size: 8px;
+    color: var(--neon-cyan);
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    opacity: 0.7;
+  }
+
+  .title-main {
+    font-family: 'Orbitron', monospace;
+    font-size: 12px;
+    font-weight: 900;
+    color: #fff;
+    text-shadow:
+      0 0 10px var(--neon-cyan),
+      0 0 20px var(--neon-cyan),
+      0 0 40px rgba(0,245,255,0.4);
+    letter-spacing: 1px;
+    line-height: 1;
+  }
+
+  .title-sub {
+    font-size: 8px;
+    color: var(--neon-pink);
+    letter-spacing: 2px;
+    text-shadow: 0 0 8px var(--neon-pink);
+  }
+
+  .header-icons {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .icon-btn {
+    width: 26px;
+    height: 26px;
+    border: 1px solid rgba(0,245,255,0.4);
+    border-radius: 4px;
+    background: rgba(0,245,255,0.05);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    color: var(--neon-cyan);
+    font-size: 13px;
+    text-shadow: 0 0 6px var(--neon-cyan);
+  }
+
+  .icon-btn:hover {
+    background: rgba(0,245,255,0.15);
+    box-shadow: 0 0 10px rgba(0,245,255,0.3), inset 0 0 10px rgba(0,245,255,0.05);
+    border-color: var(--neon-cyan);
+  }
+
+  /* Status bar */
+  .status-bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 14px;
+    background: rgba(0,0,0,0.4);
+    border-bottom: 1px solid rgba(0,245,255,0.1);
+  }
+
+  .status-dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--neon-green);
+    box-shadow: 0 0 6px var(--neon-green);
+    animation: dotBlink 2s ease-in-out infinite;
+  }
+
+  @keyframes dotBlink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  .status-text {
+    font-size: 8px;
+    color: var(--neon-green);
+    letter-spacing: 2px;
+    text-shadow: 0 0 6px var(--neon-green);
+  }
+
+  .status-ver {
+    margin-left: auto;
+    font-size: 8px;
+    color: var(--text-dim);
+    letter-spacing: 1px;
+  }
+
+  /* Body */
+  .body {
+    padding: 12px 14px;
+  }
+
+  .field-label {
+    font-size: 8px;
+    color: var(--neon-cyan);
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    opacity: 0.8;
+  }
+
+  .field-label::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, rgba(0,245,255,0.3), transparent);
+  }
+
+  /* Textarea */
+  .input-wrapper {
+    position: relative;
+    margin-bottom: 12px;
+  }
+
+  .input-corner {
+    position: absolute;
+    width: 10px;
+    height: 10px;
+    border-color: var(--neon-cyan);
+    border-style: solid;
+    opacity: 0.8;
+    pointer-events: none;
+  }
+  .input-corner-tl { top: -1px; left: -1px; border-width: 1px 0 0 1px; }
+  .input-corner-tr { top: -1px; right: -1px; border-width: 1px 1px 0 0; }
+  .input-corner-bl { bottom: -1px; left: -1px; border-width: 0 0 1px 1px; }
+  .input-corner-br { bottom: -1px; right: -1px; border-width: 0 1px 1px 0; }
+
+  textarea {
+    width: 100%;
+    height: 80px;
+    background: rgba(0,10,30,0.8);
+    border: 1px solid rgba(0,245,255,0.2);
+    border-radius: 2px;
+    color: var(--text-main);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    line-height: 1.6;
+    padding: 8px 10px;
+    resize: none;
+    outline: none;
+    transition: all 0.3s;
+  }
+
+  textarea:focus {
+    border-color: var(--neon-cyan);
+    box-shadow:
+      0 0 15px rgba(0,245,255,0.15),
+      inset 0 0 20px rgba(0,245,255,0.03);
+  }
+
+  textarea::placeholder {
+    color: rgba(0,245,255,0.2);
+    font-style: italic;
+  }
+
+  /* Analyze button */
+  .btn-analyze {
+    width: 100%;
+    padding: 10px;
+    border: none;
+    cursor: pointer;
+    font-family: 'Orbitron', monospace;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    position: relative;
+    overflow: hidden;
+    border-radius: 3px;
+    background: linear-gradient(135deg, #001a33, #003366);
+    color: var(--neon-cyan);
+    border: 1px solid var(--neon-cyan);
+    box-shadow:
+      0 0 15px rgba(0,245,255,0.2),
+      inset 0 0 15px rgba(0,245,255,0.05);
+    transition: all 0.3s;
+    text-shadow: 0 0 10px var(--neon-cyan);
+  }
+
+  .btn-analyze::before {
+    content: '';
+    position: absolute;
+    top: 0; left: -100%;
+    width: 100%; height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(0,245,255,0.15), transparent);
+    transition: left 0.5s;
+  }
+
+  .btn-analyze:hover::before {
+    left: 100%;
+  }
+
+  .btn-analyze:hover {
+    background: linear-gradient(135deg, #002244, #004488);
+    box-shadow:
+      0 0 25px rgba(0,245,255,0.4),
+      0 0 50px rgba(0,245,255,0.1),
+      inset 0 0 20px rgba(0,245,255,0.1);
+    transform: translateY(-1px);
+  }
+
+  .btn-analyze:active {
+    transform: translateY(0);
+    box-shadow: 0 0 10px rgba(0,245,255,0.3);
+  }
+
+  .btn-analyze.loading {
+    pointer-events: none;
+    color: transparent;
+  }
+
+  .btn-analyze .btn-circle {
+    display: inline-block;
+    font-size: 10px;
+    margin-right: 6px;
+    opacity: 0.9;
+    font-weight: 400;
+  }
+
+  .btn-analyze.loading .btn-circle,
+  .btn-analyze.loading .btn-circle + * {
+    visibility: hidden;
+  }
+
+  .btn-analyze.loading::after {
+    content: '';
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    width: 14px; height: 14px;
+    border: 2px solid transparent;
+    border-top-color: var(--neon-cyan);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+
+  @keyframes spin {
+    to { transform: translate(-50%, -50%) rotate(360deg); }
+  }
+
+  /* Divider */
+  .divider {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 12px 0;
+  }
+
+  .divider-line {
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(0,245,255,0.2), transparent);
+  }
+
+  .divider-icon {
+    font-size: 10px;
+    color: var(--neon-cyan);
+    opacity: 0.5;
+  }
+
+  /* Result panel */
+  #result {
+    min-height: 0;
+    transition: all 0.4s;
+  }
+
+  #result:not(:empty) {
+    background: rgba(0,8,24,0.9);
+    border: 1px solid rgba(0,245,255,0.15);
+    border-radius: 3px;
+    padding: 10px;
+    position: relative;
+    animation: resultIn 0.4s ease-out;
+  }
+
+  @keyframes resultIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  #result:not(:empty)::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--neon-cyan), transparent);
+  }
+
+  .result-header {
+    font-family: 'Orbitron', monospace;
+    font-size: 9px;
+    font-weight: 700;
+    color: var(--neon-cyan);
+    letter-spacing: 3px;
+    text-shadow: 0 0 8px var(--neon-cyan);
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .result-header::before {
+    content: '▸';
+    color: var(--neon-pink);
+    text-shadow: 0 0 6px var(--neon-pink);
+  }
+
+  .result-item {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 6px;
+    font-size: 10px;
+    line-height: 1.5;
+    color: var(--text-main);
+    padding: 5px 6px;
+    border-left: 2px solid rgba(0,245,255,0.2);
+    background: rgba(0,245,255,0.02);
+    border-radius: 0 2px 2px 0;
+    animation: itemSlide 0.3s ease-out both;
+  }
+
+  .result-item:nth-child(2) { animation-delay: 0.05s; }
+  .result-item:nth-child(3) { animation-delay: 0.1s; }
+  .result-item:nth-child(4) { animation-delay: 0.15s; }
+  .result-item:nth-child(5) { animation-delay: 0.2s; }
+
+  @keyframes itemSlide {
+    from { opacity: 0; transform: translateX(-6px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+
+  .result-bullet {
+    color: var(--neon-cyan);
+    text-shadow: 0 0 4px var(--neon-cyan);
+    flex-shrink: 0;
+    font-size: 8px;
+    margin-top: 2px;
+  }
+
+  /* Confidence highlight */
+  .highlight-real { color: var(--neon-green); text-shadow: 0 0 6px var(--neon-green); font-weight: bold; }
+  .highlight-fake { color: var(--neon-pink); text-shadow: 0 0 6px var(--neon-pink); font-weight: bold; }
+  .highlight-pct { color: #ffcc00; text-shadow: 0 0 4px rgba(255,200,0,0.6); }
+
+  /* Corner decorations */
+  .corner-tl, .corner-br {
+    position: fixed;
+    width: 20px;
+    height: 20px;
+    border-color: rgba(0,245,255,0.2);
+    border-style: solid;
+    pointer-events: none;
+    z-index: 998;
+  }
+
+  .corner-tl { top: 0; left: 0; border-width: 2px 0 0 2px; }
+  .corner-br { bottom: 0; right: 0; border-width: 0 2px 2px 0; }
+
+  /* Error state */
+  .result-error {
+    color: var(--neon-pink);
+    text-shadow: 0 0 6px rgba(255,0,110,0.5);
+    font-size: 10px;
+    text-align: center;
+    padding: 8px;
+  }
 </style>
-
 </head>
-
 <body>
 
-<h3>Check Claim</h3>
+<div class="corner-tl"></div>
+<div class="corner-br"></div>
 
-<textarea id="textInput" placeholder="Paste a social media post"></textarea>
+<div class="container">
 
-<button id="checkBtn">Analyze</button>
+  <!-- Header -->
+  <div class="header">
+    <div class="header-top">
+      <div class="title-block">
+        <span class="title-label">SYSTEM ACTIVE</span>
+        <span class="title-main">MISINFO SCAN</span>
+        <span class="title-sub">AI DETECTION UNIT</span>
+      </div>
+      <div class="header-icons">
+        <div class="icon-btn" title="Search">&#128269;</div>
+        <div class="icon-btn" title="Close" id="closeBtn">&#10005;</div>
+      </div>
+    </div>
+  </div>
 
-<div id="result"></div>
+  <!-- Status -->
+  <div class="status-bar">
+    <div class="status-dot"></div>
+    <span class="status-text">ONLINE</span>
+    <span class="status-ver">v2.4.1</span>
+  </div>
 
+  <!-- Body -->
+  <div class="body">
+
+    <div class="field-label">POST TEXT</div>
+
+    <div class="input-wrapper">
+      <span class="input-corner input-corner-tl"></span>
+      <span class="input-corner input-corner-tr"></span>
+      <span class="input-corner input-corner-bl"></span>
+      <span class="input-corner input-corner-br"></span>
+      <textarea id="textInput" placeholder="// paste social media post here..."></textarea>
+    </div>
+
+    <button class="btn-analyze" id="checkBtn"><span class="btn-circle">O</span> ANALYZE</button>
+
+    <div class="divider">
+      <div class="divider-line"></div>
+      <span class="divider-icon">◈</span>
+      <div class="divider-line"></div>
+    </div>
+
+    <div id="result"></div>
+
+  </div>
+</div>
+
+<script>
+  // Styled result renderer — used by popup.js to show API analysis
+  window.renderResult = function (analysisText) {
+    if (!analysisText || typeof analysisText !== 'string') {
+      document.getElementById('result').innerHTML = '<div class="result-error">No analysis available.</div>';
+      return;
+    }
+    const parts = analysisText.split(/(?<=[.!?])\s+(?=[A-Z])/).filter(p => p.trim());
+    if (parts.length === 0) parts.push(analysisText.trim());
+    let html = '<div class="result-header">AI Analysis</div>';
+    for (const p of parts) {
+      let text = p.trim();
+      if (!text) continue;
+      text = text.replace(/\b(REAL|real)\b/g, '<span class="highlight-real">$1</span>');
+      text = text.replace(/\b(FAKE|MISINFORMATION|fake|misinformation)\b/g, '<span class="highlight-fake">$1</span>');
+      text = text.replace(/(\d+%)/g, '<span class="highlight-pct">$1</span>');
+      html += '<div class="result-item"><span class="result-bullet">◆</span><span>' + text + '</span></div>';
+    }
+    document.getElementById('result').innerHTML = html;
+  };
+</script>
 <script src="popup.js"></script>
-
 </body>
 </html>
